@@ -16,6 +16,10 @@ It is designed for gamers, PC enthusiasts, overclockers/undervolters, hardware t
 
 [Download CrashScope 1.2.0](https://github.com/marcelosofficial-ctrl/CrashScope/releases/tag/v1.2.0) · [Portfolio case study](https://marcelosofficial-ctrl.github.io/portfolio/projects/crashscope/)
 
+[![CI](https://github.com/marcelosofficial-ctrl/CrashScope/actions/workflows/ci.yml/badge.svg)](https://github.com/marcelosofficial-ctrl/CrashScope/actions/workflows/ci.yml)
+
+Manual Windows CI stays manual. On 17 December 2026, [run 50098239609](https://github.com/marcelosofficial-ctrl/CrashScope/actions/runs/50098239609) at `1482d1f` passed 266 tests and the portable smoke check.
+
 ## Quick links
 
 - [Architecture](docs/architecture.md)
