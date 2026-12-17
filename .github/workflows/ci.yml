@@ -137,6 +137,11 @@ jobs:
             'Target: win-x64 self-contained'
           ) | Set-Content -Path (Join-Path $publish 'BUILD-INFO.txt') -Encoding ascii
 
+      # Run 50095932090 passed dotnet test (266: Core 30, Desktop 20,
+      # Infrastructure 37, Agent 179) and failed this smoke step because
+      # desktop\CrashScope.Desktop.exe was not published. The local release
+      # script also copies a sibling ConfigTrace binary that is not in this
+      # repo, so a clean hosted runner cannot satisfy the full smoke yet.
       - name: Smoke test portable Windows build
         shell: pwsh
         run: |
