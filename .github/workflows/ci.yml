@@ -119,12 +119,33 @@ jobs:
         run: dotnet test CrashScope.sln -c Release --no-build
 
       - name: Publish portable Windows build
-        run: dotnet publish src/CrashScope.Agent/CrashScope.Agent.csproj -p:PublishProfile=PortableWinX64 -o artifacts/CrashScope-win-x64
-
-      - name: Add build provenance and notices
         shell: pwsh
         run: |
           $publish = Join-Path $env:GITHUB_WORKSPACE 'artifacts/CrashScope-win-x64'
+          dotnet publish src/CrashScope.Agent/CrashScope.Agent.csproj -p:PublishProfile=PortableWinX64 -o $publish
+          if ($LASTEXITCODE -ne 0) { throw 'Agent publish failed.' }
+          dotnet publish src/CrashScope.Desktop/CrashScope.Desktop.csproj -c Release -r win-x64 --self-contained true -o (Join-Path $publish 'desktop')
+          if ($LASTEXITCODE -ne 0) { throw 'Desktop publish failed.' }
+
+          # Same frozen bytes as Build-LocalReleaseCandidate.ps1. The sibling
+          # checkout is not on a hosted runner; the public v1.0.1 asset is.
+          $expectedExe = 'fe1c470a58402e82e97ee529c6a6b02822430da70e65ffc5fc5a71359ad4e521'
+          $expectedLicense = '914c2351f89a915bda78f2f27ceb2745603a76c7bf9b16392432de32a85b3175'
+          $zip = Join-Path $env:RUNNER_TEMP 'ConfigTrace-1.0.1-win-x64.zip'
+          Invoke-WebRequest -Uri 'https://github.com/marcelosofficial-ctrl/ConfigTrace/releases/download/v1.0.1/ConfigTrace-1.0.1-win-x64.zip' -OutFile $zip
+          $extract = Join-Path $env:RUNNER_TEMP 'configtrace-101'
+          Expand-Archive -LiteralPath $zip -DestinationPath $extract -Force
+          $exe = Join-Path $extract 'configtrace.exe'
+          $license = Join-Path $extract 'LICENSE'
+          $exeHash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          $licenseHash = (Get-FileHash -LiteralPath $license -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($exeHash -ne $expectedExe) { throw "ConfigTrace exe SHA256 mismatch: $exeHash" }
+          if ($licenseHash -ne $expectedLicense) { throw "ConfigTrace license SHA256 mismatch: $licenseHash" }
+          $dest = Join-Path $publish 'providers/ConfigTrace'
+          New-Item -ItemType Directory -Path $dest -Force | Out-Null
+          Copy-Item -LiteralPath $exe -Destination (Join-Path $dest 'configtrace.exe')
+          Copy-Item -LiteralPath $license -Destination (Join-Path $dest 'LICENSE.txt')
+
           Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'LICENSE') (Join-Path $publish 'LICENSE.txt')
           Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'THIRD-PARTY-NOTICES.md') (Join-Path $publish 'THIRD-PARTY-NOTICES.md')
           @(
@@ -134,14 +155,10 @@ jobs:
             "Source ref: $env:GITHUB_REF"
             "Workflow run: $env:GITHUB_RUN_ID"
             "Built UTC: $([DateTime]::UtcNow.ToString('o'))"
-            'Target: win-x64 self-contained'
+            'Target: win-x64 self-contained Agent root + Desktop subdirectory'
+            'ConfigTrace: v1.0.1 release asset, hash-checked'
           ) | Set-Content -Path (Join-Path $publish 'BUILD-INFO.txt') -Encoding ascii
 
-      # Run 50095932090 passed dotnet test (266: Core 30, Desktop 20,
-      # Infrastructure 37, Agent 179) and failed this smoke step because
-      # desktop\CrashScope.Desktop.exe was not published. The local release
-      # script also copies a sibling ConfigTrace binary that is not in this
-      # repo, so a clean hosted runner cannot satisfy the full smoke yet.
       - name: Smoke test portable Windows build
         shell: pwsh
         run: |
